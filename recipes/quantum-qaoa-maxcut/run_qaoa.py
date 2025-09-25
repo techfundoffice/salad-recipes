@@ -46,6 +46,16 @@ class QAOAMaxCut:
             p: Number of QAOA layers (depth)
             use_ibm_runtime: Whether to use IBM Quantum Runtime
         """
+        # Validate inputs
+        if not isinstance(graph, nx.Graph):
+            raise TypeError("Graph must be a NetworkX Graph object")
+        if len(graph.nodes()) == 0:
+            raise ValueError("Graph must have at least one node")
+        if len(graph.edges()) == 0:
+            raise ValueError("Graph must have at least one edge for Max-Cut problem")
+        if not isinstance(p, int) or p < 1:
+            raise ValueError("QAOA depth p must be a positive integer")
+            
         self.graph = graph
         self.p = p
         self.use_ibm_runtime = use_ibm_runtime
@@ -137,6 +147,9 @@ class QAOAMaxCut:
         Returns:
             Dictionary containing results
         """
+        # Validate maxiter
+        if not isinstance(maxiter, int) or maxiter < 1:
+            raise ValueError("maxiter must be a positive integer")
         logger.info(f"Starting QAOA Max-Cut for graph with {self.num_qubits} nodes, {len(self.graph.edges())} edges")
         
         # Setup QAOA
@@ -174,13 +187,13 @@ class QAOAMaxCut:
             'cut_value': float(cut_value),
             'energy': float(optimal_value),
             'optimal_parameters': {
-                'beta': beta_opt,
-                'gamma': gamma_opt
+                'beta': [float(x) for x in beta_opt],
+                'gamma': [float(x) for x in gamma_opt]
             },
-            'num_qubits': self.num_qubits,
-            'num_edges': num_edges,
-            'qaoa_depth': self.p,
-            'function_evaluations': result.cost_function_evals
+            'num_qubits': int(self.num_qubits),
+            'num_edges': int(num_edges),
+            'qaoa_depth': int(self.p),
+            'function_evaluations': int(result.cost_function_evals)
         }
 
 

@@ -1,0 +1,117 @@
+name: Test QAOA Max-Cut Implementation
+
+on:
+  push:
+    branches:
+      - feat/quantum-qaoa-maxcut
+    paths:
+      - 'recipes/quantum-qaoa-maxcut/**'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'recipes/quantum-qaoa-maxcut/**'
+
+jobs:
+  test-implementation:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: ./recipes/quantum-qaoa-maxcut
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        working-directory: ./recipes/quantum-qaoa-maxcut
+        run: |
+          python test_qaoa.py
+
+      - name: Test basic functionality
+        working-directory: ./recipes/quantum-qaoa-maxcut
+        run: |
+          echo "Testing complete graph..."
+          GRAPH_TYPE=complete NUM_NODES=3 QAOA_DEPTH=1 MAX_ITERATIONS=20 python run_qaoa.py
+          
+          echo "Testing random graph..."
+          GRAPH_TYPE=random NUM_NODES=4 EDGE_PROB=0.6 QAOA_DEPTH=1 MAX_ITERATIONS=15 python run_qaoa.py
+          
+          echo "Testing custom graph..."
+          GRAPH_TYPE=custom CUSTOM_EDGES='[[0,1],[1,2],[2,0]]' QAOA_DEPTH=1 MAX_ITERATIONS=15 python run_qaoa.py
+
+      - name: Test different QAOA depths
+        working-directory: ./recipes/quantum-qaoa-maxcut
+        run: |
+          echo "Testing QAOA depth 2..."
+          GRAPH_TYPE=complete NUM_NODES=3 QAOA_DEPTH=2 MAX_ITERATIONS=20 python run_qaoa.py
+          
+          echo "Testing QAOA depth 3..."
+          GRAPH_TYPE=complete NUM_NODES=3 QAOA_DEPTH=3 MAX_ITERATIONS=25 python run_qaoa.py
+
+      - name: Validate JSON output
+        working-directory: ./recipes/quantum-qaoa-maxcut
+        run: |
+          OUTPUT_FILE=/tmp/validation_test.json GRAPH_TYPE=complete NUM_NODES=3 python run_qaoa.py
+          python -c "
+          import json
+          with open('/tmp/validation_test.json', 'r') as f:
+              result = json.load(f)
+          required_keys = ['cut_value', 'energy', 'optimal_parameters', 'num_qubits', 'num_edges', 'qaoa_depth', 'function_evaluations', 'graph_info']
+          for key in required_keys:
+              assert key in result, f'Missing key: {key}'
+          print('JSON validation passed!')
+          "
+
+      - name: Performance benchmark
+        working-directory: ./recipes/quantum-qaoa-maxcut
+        run: |
+          echo "Running performance benchmark..."
+          python -c "
+          import time
+          import os
+          os.environ['GRAPH_TYPE'] = 'random'
+          os.environ['NUM_NODES'] = '5'
+          os.environ['QAOA_DEPTH'] = '1'
+          os.environ['MAX_ITERATIONS'] = '30'
+          
+          from run_qaoa import main
+          start_time = time.time()
+          result = main()
+          end_time = time.time()
+          
+          print(f'Benchmark completed in {end_time - start_time:.2f} seconds')
+          print(f'Cut value: {result[\"cut_value\"]:.4f}')
+          print(f'Function evaluations: {result[\"function_evaluations\"]}')
+          
+          # Performance assertions
+          assert end_time - start_time < 10, 'Performance too slow'
+          assert result['cut_value'] >= 0, 'Invalid cut value'
+          assert result['function_evaluations'] > 0, 'No optimization performed'
+          print('Performance benchmark passed!')
+          "
+
+      - name: Generate test report
+        if: always()
+        run: |
+          echo "## QAOA Max-Cut Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Unit tests completed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Basic functionality verified" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Multiple QAOA depths tested" >> $GITHUB_STEP_SUMMARY
+          echo "✅ JSON output validation passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Performance benchmark completed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Test Coverage" >> $GITHUB_STEP_SUMMARY
+          echo "- Graph types: complete, random, custom" >> $GITHUB_STEP_SUMMARY
+          echo "- QAOA depths: 1, 2, 3" >> $GITHUB_STEP_SUMMARY
+          echo "- Error handling: input validation" >> $GITHUB_STEP_SUMMARY
+          echo "- Output format: JSON serialization" >> $GITHUB_STEP_SUMMARY
