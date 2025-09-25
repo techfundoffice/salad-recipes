@@ -16,7 +16,7 @@ import logging
 # Qiskit imports
 from qiskit import QuantumCircuit
 from qiskit.circuit import Parameter
-from qiskit.primitives import Estimator
+from qiskit.primitives import StatevectorEstimator
 from qiskit.quantum_info import SparsePauliOp
 from qiskit_algorithms.optimizers import COBYLA
 from qiskit_algorithms import QAOA
@@ -72,8 +72,8 @@ class QAOAMaxCut:
                 logger.warning(f"Failed to setup IBM Runtime: {e}. Falling back to local simulator.")
                 
         # Use local simulator
-        logger.info("Using local Qiskit Estimator")
-        return Estimator()
+        logger.info("Using local Qiskit StatevectorEstimator")
+        return StatevectorEstimator()
     
     def _create_cost_hamiltonian(self) -> SparsePauliOp:
         """Create the cost Hamiltonian for Max-Cut problem."""
@@ -141,8 +141,10 @@ class QAOAMaxCut:
         
         # Setup QAOA
         optimizer = COBYLA(maxiter=maxiter)
+        from qiskit.primitives import StatevectorSampler
+        sampler = StatevectorSampler()
         qaoa = QAOA(
-            estimator=self.estimator,
+            sampler=sampler,
             optimizer=optimizer,
             reps=self.p
         )
@@ -152,12 +154,12 @@ class QAOAMaxCut:
         result = qaoa.compute_minimum_eigenvalue(self.cost_hamiltonian)
         
         # Extract results
-        optimal_params = result.optimal_parameters
+        optimal_params = result.optimal_point
         optimal_value = result.optimal_value
         
-        # Get the optimal circuit
-        beta_opt = [optimal_params[f'beta_{i}'] for i in range(self.p)]
-        gamma_opt = [optimal_params[f'gamma_{i}'] for i in range(self.p)]
+        # Get the optimal circuit - parameters are in order [beta_0, gamma_0, beta_1, gamma_1, ...]
+        beta_opt = [optimal_params[2*i] for i in range(self.p)]
+        gamma_opt = [optimal_params[2*i + 1] for i in range(self.p)]
         
         optimal_circuit = self.create_qaoa_circuit(beta_opt, gamma_opt)
         
