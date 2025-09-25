@@ -1,0 +1,8 @@
+# GPU-accelerated quantum simulation
+qiskit-aer-gpu>=0.14.0
+
+# CUDA support for numerical computations
+cupy-cuda12x>=12.0.0
+
+# Optional: GPU-accelerated linear algebra
+cuquantum-python>=23.0.0

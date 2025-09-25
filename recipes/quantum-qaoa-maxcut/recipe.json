@@ -1,0 +1,243 @@
+{
+  "name": "QAOA Max-Cut Quantum Computing",
+  "description": "Quantum Approximate Optimization Algorithm (QAOA) for solving Maximum Cut problems on graphs using Qiskit",
+  "version": "1.0.0",
+  "tags": ["quantum", "optimization", "qaoa", "max-cut", "qiskit", "algorithms"],
+  "category": "scientific-computing",
+  "container_template": {
+    "autostartPolicy": false,
+    "container": {
+      "environmentVariables": {
+        "GRAPH_TYPE": "random",
+        "NUM_NODES": "4",
+        "EDGE_PROB": "0.6",
+        "QAOA_DEPTH": "1",
+        "MAX_ITERATIONS": "100",
+        "USE_IBM_RUNTIME": "false",
+        "OUTPUT_FILE": "/tmp/output/qaoa_result.json"
+      },
+      "image": "ghcr.io/techfundoffice/quantum-qaoa-maxcut:latest",
+      "imageCaching": true,
+      "priority": "high",
+      "resources": {
+        "cpu": 2,
+        "memory": 4096,
+        "storageAmount": 1073741824
+      }
+    },
+    "name": "qaoa-maxcut-solver",
+    "replicas": 1,
+    "restartPolicy": "never",
+    "readme": "# QAOA Max-Cut Quantum Computing\n\n## Overview\n\nThis container implements the Quantum Approximate Optimization Algorithm (QAOA) for solving the Maximum Cut problem on graphs. QAOA is a hybrid quantum-classical algorithm that can find approximate solutions to combinatorial optimization problems.\n\n## Configuration\n\n### Graph Configuration\n- **GRAPH_TYPE**: Type of graph (`random`, `complete`, `cycle`, `custom`)\n- **NUM_NODES**: Number of nodes in the graph\n- **EDGE_PROB**: Edge probability for random graphs (0.0 to 1.0)\n- **CUSTOM_EDGES**: JSON array of custom edges for custom graphs\n\n### Algorithm Configuration\n- **QAOA_DEPTH**: Number of QAOA layers (higher = better approximation)\n- **MAX_ITERATIONS**: Maximum iterations for classical optimizer\n- **USE_IBM_RUNTIME**: Use IBM Quantum Runtime for real quantum hardware\n\n### Output Configuration\n- **OUTPUT_FILE**: Path to save results JSON file\n- **INTERACTIVE_MODE**: Keep container running after computation\n- **SERVE_RESULTS**: Start HTTP server to serve results\n\n## Usage Examples\n\n### Basic Random Graph\n```bash\n# Default 4-node random graph with QAOA depth 1\n# Results will show cut value and optimal parameters\n```\n\n### Custom Graph\n```bash\n# Set GRAPH_TYPE=custom and CUSTOM_EDGES=[[0,1],[1,2],[2,3],[3,0]]\n# Solves Max-Cut for a 4-node cycle graph\n```\n\n### Larger Problem\n```bash\n# Set NUM_NODES=8, QAOA_DEPTH=2, MAX_ITERATIONS=200\n# More complex optimization with deeper quantum circuit\n```\n\n## Output Format\n\nThe algorithm outputs a JSON file containing:\n- **cut_value**: Number of edges in the maximum cut found\n- **energy**: Quantum energy eigenvalue\n- **optimal_parameters**: Optimized QAOA angles (beta, gamma)\n- **graph_info**: Details about the input graph\n- **performance_metrics**: Algorithm performance statistics\n\n## GPU Support\n\nFor larger quantum simulations, use the GPU-enabled version:\n```\nImage: ghcr.io/techfundoffice/quantum-qaoa-maxcut:latest-gpu\nGPU Classes: [\"rtx4090\", \"rtx3090\", \"a100\"]\n```\n\n## IBM Quantum Runtime\n\nTo use real quantum hardware:\n1. Set `USE_IBM_RUNTIME=true`\n2. Add your IBM Quantum token as `QISKIT_IBM_TOKEN`\n3. Ensure your account has access to quantum systems\n\n## Performance Notes\n\n- Start with small graphs (4-6 nodes) for testing\n- Increase QAOA depth for better approximation quality\n- Use GPU version for graphs with >10 nodes\n- Real quantum hardware access requires IBM Quantum account\n\n## Troubleshooting\n\n- **Memory issues**: Increase memory allocation for larger graphs\n- **Slow convergence**: Increase MAX_ITERATIONS or reduce problem size\n- **IBM Runtime errors**: Verify token and account permissions"
+  },
+  "form": {
+    "title": "QAOA Max-Cut Configuration",
+    "description": "Configure the Quantum Approximate Optimization Algorithm for Maximum Cut problems",
+    "sections": [
+      {
+        "title": "Graph Configuration",
+        "fields": [
+          {
+            "name": "GRAPH_TYPE",
+            "label": "Graph Type",
+            "type": "select",
+            "required": true,
+            "default": "random",
+            "options": [
+              {"value": "random", "label": "Random Graph"},
+              {"value": "complete", "label": "Complete Graph"},
+              {"value": "cycle", "label": "Cycle Graph"},
+              {"value": "custom", "label": "Custom Graph"}
+            ],
+            "description": "Type of graph to generate for the Max-Cut problem"
+          },
+          {
+            "name": "NUM_NODES",
+            "label": "Number of Nodes",
+            "type": "number",
+            "required": true,
+            "default": 4,
+            "min": 3,
+            "max": 20,
+            "description": "Number of vertices in the graph (3-20 for reasonable computation time)"
+          },
+          {
+            "name": "EDGE_PROB",
+            "label": "Edge Probability",
+            "type": "number",
+            "required": false,
+            "default": 0.6,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.1,
+            "description": "Probability of edge creation for random graphs (0.0 to 1.0)",
+            "condition": {
+              "field": "GRAPH_TYPE",
+              "value": "random"
+            }
+          },
+          {
+            "name": "CUSTOM_EDGES",
+            "label": "Custom Edges",
+            "type": "text",
+            "required": false,
+            "placeholder": "[[0,1],[1,2],[2,3],[3,0]]",
+            "description": "JSON array of edges for custom graphs, e.g., [[0,1],[1,2]]",
+            "condition": {
+              "field": "GRAPH_TYPE",
+              "value": "custom"
+            }
+          }
+        ]
+      },
+      {
+        "title": "QAOA Algorithm Configuration",
+        "fields": [
+          {
+            "name": "QAOA_DEPTH",
+            "label": "QAOA Depth (p)",
+            "type": "number",
+            "required": true,
+            "default": 1,
+            "min": 1,
+            "max": 5,
+            "description": "Number of QAOA layers (higher values give better approximation but require more computation)"
+          },
+          {
+            "name": "MAX_ITERATIONS",
+            "label": "Maximum Iterations",
+            "type": "number",
+            "required": true,
+            "default": 100,
+            "min": 10,
+            "max": 1000,
+            "description": "Maximum iterations for the classical optimizer"
+          }
+        ]
+      },
+      {
+        "title": "Execution Configuration",
+        "fields": [
+          {
+            "name": "USE_IBM_RUNTIME",
+            "label": "Use IBM Quantum Runtime",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "description": "Execute on real quantum hardware via IBM Quantum Runtime (requires token)"
+          },
+          {
+            "name": "QISKIT_IBM_TOKEN",
+            "label": "IBM Quantum Token",
+            "type": "password",
+            "required": false,
+            "description": "Your IBM Quantum API token (required if using IBM Runtime)",
+            "condition": {
+              "field": "USE_IBM_RUNTIME",
+              "value": true
+            }
+          },
+          {
+            "name": "INTERACTIVE_MODE",
+            "label": "Interactive Mode",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "description": "Keep container running after computation for result exploration"
+          },
+          {
+            "name": "SERVE_RESULTS",
+            "label": "Serve Results via HTTP",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "description": "Start HTTP server on port 8080 to serve results",
+            "condition": {
+              "field": "INTERACTIVE_MODE",
+              "value": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "variants": [
+    {
+      "name": "CPU Standard",
+      "description": "Standard CPU-based quantum simulation",
+      "image": "ghcr.io/techfundoffice/quantum-qaoa-maxcut:latest",
+      "resources": {
+        "cpu": 2,
+        "memory": 4096
+      },
+      "recommended_for": "Small to medium graphs (up to 10 nodes)"
+    },
+    {
+      "name": "GPU Accelerated",
+      "description": "GPU-accelerated quantum simulation for larger problems",
+      "image": "ghcr.io/techfundoffice/quantum-qaoa-maxcut:latest-gpu",
+      "resources": {
+        "cpu": 4,
+        "memory": 8192,
+        "gpuClasses": ["rtx4090", "rtx3090", "a100"]
+      },
+      "recommended_for": "Large graphs (10+ nodes) and deep QAOA circuits"
+    },
+    {
+      "name": "High Performance",
+      "description": "High-performance configuration for complex optimization",
+      "image": "ghcr.io/techfundoffice/quantum-qaoa-maxcut:latest",
+      "resources": {
+        "cpu": 8,
+        "memory": 16384
+      },
+      "environmentVariables": {
+        "QAOA_DEPTH": "3",
+        "MAX_ITERATIONS": "300"
+      },
+      "recommended_for": "Research applications requiring high-quality solutions"
+    }
+  ],
+  "examples": [
+    {
+      "name": "Simple 4-Node Complete Graph",
+      "description": "Solve Max-Cut on a complete graph with 4 nodes",
+      "configuration": {
+        "GRAPH_TYPE": "complete",
+        "NUM_NODES": "4",
+        "QAOA_DEPTH": "1"
+      }
+    },
+    {
+      "name": "Random Graph with Deep QAOA",
+      "description": "Use deeper QAOA circuit for better approximation",
+      "configuration": {
+        "GRAPH_TYPE": "random",
+        "NUM_NODES": "6",
+        "EDGE_PROB": "0.7",
+        "QAOA_DEPTH": "3",
+        "MAX_ITERATIONS": "200"
+      }
+    },
+    {
+      "name": "Custom Triangle Graph",
+      "description": "Solve Max-Cut on a custom triangle graph",
+      "configuration": {
+        "GRAPH_TYPE": "custom",
+        "CUSTOM_EDGES": "[[0,1],[1,2],[2,0]]",
+        "QAOA_DEPTH": "2"
+      }
+    },
+    {
+      "name": "IBM Quantum Hardware",
+      "description": "Execute on real quantum hardware via IBM Runtime",
+      "configuration": {
+        "GRAPH_TYPE": "complete",
+        "NUM_NODES": "3",
+        "USE_IBM_RUNTIME": "true",
+        "QAOA_DEPTH": "1"
+      },
+      "note": "Requires IBM Quantum token and account access"
+    }
+  ]
+}

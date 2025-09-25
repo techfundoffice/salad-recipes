@@ -1,0 +1,177 @@
+name: Build QAOA Max-Cut Container
+
+on:
+  push:
+    branches:
+      - feat/quantum-qaoa-maxcut
+      - main
+    paths:
+      - 'recipes/quantum-qaoa-maxcut/**'
+      - '.github/workflows/build-quantum-qaoa-maxcut.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'recipes/quantum-qaoa-maxcut/**'
+      - '.github/workflows/build-quantum-qaoa-maxcut.yml'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: techfundoffice/quantum-qaoa-maxcut
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      matrix:
+        variant:
+          - name: cpu
+            dockerfile: Dockerfile
+            tag-suffix: ""
+          - name: gpu
+            dockerfile: Dockerfile.gpu
+            tag-suffix: "-gpu"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch,suffix=${{ matrix.variant.tag-suffix }}
+            type=ref,event=pr,suffix=${{ matrix.variant.tag-suffix }}
+            type=raw,value=latest${{ matrix.variant.tag-suffix }},enable={{is_default_branch}}
+            type=sha,prefix={{branch}}-,suffix=${{ matrix.variant.tag-suffix }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./recipes/quantum-qaoa-maxcut
+          file: ./recipes/quantum-qaoa-maxcut/${{ matrix.variant.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64
+
+      - name: Test container (CPU only)
+        if: matrix.variant.name == 'cpu'
+        run: |
+          # Test basic functionality
+          docker run --rm \
+            -e GRAPH_TYPE=complete \
+            -e NUM_NODES=3 \
+            -e QAOA_DEPTH=1 \
+            -e MAX_ITERATIONS=50 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Generate test report
+        if: matrix.variant.name == 'cpu'
+        run: |
+          echo "## QAOA Max-Cut Container Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Container built successfully" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Basic functionality test passed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Built Images" >> $GITHUB_STEP_SUMMARY
+          echo "- CPU Version: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest\`" >> $GITHUB_STEP_SUMMARY
+          echo "- GPU Version: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-gpu\`" >> $GITHUB_STEP_SUMMARY
+
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: github.event_name == 'push'
+    
+    steps:
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy scan results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+  integration-test:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: github.event_name == 'pull_request'
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run comprehensive tests
+        run: |
+          # Test different graph types and configurations
+          echo "Testing random graph..."
+          docker run --rm \
+            -e GRAPH_TYPE=random \
+            -e NUM_NODES=4 \
+            -e EDGE_PROB=0.5 \
+            -e QAOA_DEPTH=1 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+          echo "Testing complete graph..."
+          docker run --rm \
+            -e GRAPH_TYPE=complete \
+            -e NUM_NODES=4 \
+            -e QAOA_DEPTH=2 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+          echo "Testing custom graph..."
+          docker run --rm \
+            -e GRAPH_TYPE=custom \
+            -e 'CUSTOM_EDGES=[[0,1],[1,2],[2,3],[3,0]]' \
+            -e QAOA_DEPTH=1 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+          echo "Testing cycle graph..."
+          docker run --rm \
+            -e GRAPH_TYPE=cycle \
+            -e NUM_NODES=5 \
+            -e QAOA_DEPTH=1 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Performance benchmark
+        run: |
+          echo "Running performance benchmark..."
+          time docker run --rm \
+            -e GRAPH_TYPE=random \
+            -e NUM_NODES=6 \
+            -e QAOA_DEPTH=2 \
+            -e MAX_ITERATIONS=100 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Generate integration test report
+        run: |
+          echo "## Integration Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Random graph test passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Complete graph test passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Custom graph test passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Cycle graph test passed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Performance benchmark completed" >> $GITHUB_STEP_SUMMARY

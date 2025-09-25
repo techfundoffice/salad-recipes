@@ -1,0 +1,63 @@
+# QAOA Max-Cut Quantum Computing Container with GPU Support
+# Base image with CUDA support
+FROM nvidia/cuda:12.1-devel-ubuntu22.04
+
+# Set working directory
+WORKDIR /app
+
+# Install Python and system dependencies
+RUN apt-get update && apt-get install -y \
+    python3.11 \
+    python3.11-pip \
+    python3.11-dev \
+    gcc \
+    g++ \
+    libblas-dev \
+    liblapack-dev \
+    gfortran \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create symlinks for python
+RUN ln -s /usr/bin/python3.11 /usr/bin/python && \
+    ln -s /usr/bin/pip3 /usr/bin/pip
+
+# Copy requirements and install Python dependencies
+COPY requirements.txt .
+COPY requirements-gpu.txt .
+
+# Install CPU requirements first, then GPU-specific ones
+RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements-gpu.txt
+
+# Copy application code
+COPY run_qaoa.py .
+COPY utils.py .
+COPY start.sh .
+
+# Make start script executable
+RUN chmod +x start.sh
+
+# Create output directory
+RUN mkdir -p /tmp/output
+
+# Set environment variables with defaults (GPU-optimized)
+ENV GRAPH_TYPE=random
+ENV NUM_NODES=6
+ENV EDGE_PROB=0.6
+ENV QAOA_DEPTH=2
+ENV MAX_ITERATIONS=200
+ENV USE_IBM_RUNTIME=false
+ENV USE_GPU=true
+ENV OUTPUT_FILE=/tmp/output/qaoa_result.json
+ENV CUSTOM_EDGES=""
+ENV CUDA_VISIBLE_DEVICES=0
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import qiskit; import qiskit_aer; print('Qiskit with GPU support available')" || exit 1
+
+# Expose port for potential web interface (future enhancement)
+EXPOSE 8080
+
+# Default command
+CMD ["./start.sh"]
